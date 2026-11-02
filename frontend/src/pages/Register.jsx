@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../utils/api";
 
 function Register() {
   const [email, setEmail] = useState("");
@@ -18,7 +19,7 @@ function Register() {
     setMessage("");
 
     try {
-      const response = await fetch("http://127.0.0.1:8000/auth/register", {
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -59,7 +60,7 @@ function Register() {
       <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
         {/* Branding */}
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-indigo-500 to-purple-600 shadow-md">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 shadow-md">
             <span className="text-xl font-bold text-white">✦</span>
           </div>
 
@@ -145,7 +146,7 @@ function Register() {
         <button
           type="button"
           onClick={() => {
-            window.location.href = "http://127.0.0.1:8000/auth/google";
+            window.location.href = `${API_BASE_URL}/auth/google`;
           }}
           className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 hover:shadow active:scale-[0.98]"
         >
@@ -164,7 +165,7 @@ function Register() {
             />
             <path
               fill="#EA4335"
-              d="M12 6.35c1.43 0 2.72 0.49 3.73 1.45l2.8-2.8C16.84 3.4 14.63 2.5 12 2.5a9.74 9.74 0 0 0-8.72 5.37l3.25 2.51C7.3 8.07 9.46 6.35 12 6.35z"
+              d="M12 6.35c1.43 0 2.72.49 3.73 1.45l2.8-2.8C16.84 3.4 14.63 2.5 12 2.5a9.74 9.74 0 0 0-8.72 5.37l3.25 2.51C7.3 8.07 9.46 6.35 12 6.35z"
             />
           </svg>
 

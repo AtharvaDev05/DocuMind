@@ -1,434 +1,334 @@
-# DocuMind — RAG PDF Chatbot
+# DocuMind — Full-Stack Hybrid RAG PDF Intelligence Platform
 
-DocuMind is a full-stack **Retrieval-Augmented Generation (RAG) PDF chatbot** that allows users to upload PDF documents and ask questions about their contents.
+DocuMind is an enterprise-grade, full-stack **Retrieval-Augmented Generation (RAG) platform** that enables users to upload PDF documents, manage document libraries, and interact through conversational AI with exact page-level citations.
 
-The application extracts and processes the document, generates semantic embeddings, retrieves the most relevant sections using vector similarity search, and uses **Google Gemini** to generate answers grounded in the uploaded document.
-
----
-
-## 🚀 Features
-
-- 📄 Upload and process PDF documents
-- ✂️ Intelligent text chunking using LangChain
-- 🧠 Semantic embeddings using Sentence Transformers
-- 🔎 Similarity-based document retrieval using ChromaDB
-- 🤖 AI-generated answers using Google Gemini
-- 📚 Source references for generated answers
-- 🔐 JWT-based authentication
-- 🔑 Email/password authentication
-- 🌐 Google OAuth authentication
-- 👤 User profile information and Google profile picture
-- 💬 Interactive chat interface
-- ⌨️ Enter to send / Shift + Enter for multiline messages
-- 📜 Automatic chat scrolling
-- 📌 Scroll-to-latest-message button
-- 📂 Collapsible retrieved sources
-- ⚠️ API error and usage-limit handling
-- 📱 Responsive React interface
+The platform utilizes a **Hybrid Retrieval architecture** combining dense semantic embeddings with BM25 sparse keyword search, fused via **Reciprocal Rank Fusion (RRF)** and reranked using a **Cross-Encoder** transformer model. Powered by **Google Gemini** with real-time **Server-Sent Events (SSE) streaming** and **multi-turn conversational context**, DocuMind delivers factual, grounded, and low-latency document intelligence.
 
 ---
 
-## 🏗️ Architecture
+## 🚀 Key Features
+
+### 🔍 Advanced Hybrid RAG & Retrieval
+- **Hybrid Search (Dense + Sparse):** Blends semantic vector embeddings with BM25 keyword matching via Reciprocal Rank Fusion ($RRF$) for accurate retrieval of exact terms, acronyms, and semantic concepts.
+- **Cross-Encoder Reranking:** Integrates `cross-encoder/ms-marco-MiniLM-L-6-v2` for cross-attention scoring between the query and candidate passages prior to LLM generation.
+- **Page-Aware Adaptive Chunking:** Extracts text page-by-page (PyMuPDF) with tuned recursive chunking (800 characters / 150 overlap) preserving 1-based page numbers.
+- **Jaccard Deduplication:** Automatically detects and filters duplicate or near-identical text passages before LLM synthesis.
+- **Multi-PDF Scoping:** Seamlessly query across a single document, a chosen subset, or the entire user document library.
+- **Verified Page Citations:** Every answer displays verified citation badges with exact PDF page numbers, document filenames, relevance scores, and collapsible excerpt quotes.
+
+### 🤖 LLM & Conversational Intelligence
+- **Real-Time Token Streaming:** Powered by Google Gemini with FastAPI `StreamingResponse` (SSE) for instant typewriter-effect responses.
+- **Multi-Turn Chat Memory:** Prior conversation turns are dynamically injected into the generation prompt, enabling natural follow-up questions without losing context.
+- **Automated Conversation Titling:** Dynamically titles new conversations based on the initial query.
+- **Executive Document Summarization:** One-click automated executive summaries covering purpose, findings, and critical metrics.
+- **Dynamic Suggested Questions:** Automatically analyzes uploaded PDFs to recommend 4 exploratory questions for the user.
+- **Automated Model Cascade:** Fault-tolerant fallback mechanism across Gemini model versions to protect against temporary rate limits or provider outages.
+
+### 🗄️ Database, State & Document Management
+- **Alembic-Versioned PostgreSQL:** Complete relational schema tracking `users`, `documents`, `conversations`, and `messages` with foreign keys and cascade rules.
+- **Full Document Lifecycle:** Upload, view, rename, replace (re-index), and delete documents with automatic vector cleanup in ChromaDB.
+- **Multi-Conversation Management:** Create, switch between, rename, and delete multiple conversation threads with persistent history across sessions.
+- **Vector Store Isolation:** Embedded ChromaDB collection isolated by `user_id` and `document_id`.
+
+### 🎨 Modern UI & Experience
+- **Dual Theme System:** Full Light and Dark mode with an interactive toggle (☀️ / 🌙), persisted in `localStorage`.
+- **Dynamic Responsive Design:** Modern glassmorphism (`backdrop-blur`), vibrant brand gradients, responsive sidebar navigation, and custom fluid scrollbars.
+- **In-Chat Message Search:** Real-time search filter across all messages in the active thread.
+- **Interactive Message Actions:** One-click Copy with tooltip feedback, Helpful/Unhelpful rating feedback, and Retry/Regenerate answers.
+- **Chat Export:** Export complete conversation threads with structured citations as clean `.txt` files.
+- **Rich Markdown:** Enhanced rendering with `remark-gfm` supporting tables, task lists, and styled code blocks.
+- **Secure Authentication:** Dual authentication with email/password (bcrypt) and Google OAuth 2.0 / OpenID Connect issuing JWT tokens.
+
+---
+
+## 🏗️ System Architecture
 
 ```text
-User
- │
- ▼
-React + Tailwind CSS
- │
- │ HTTP Requests
- ▼
-FastAPI Backend
- │
- ├── Authentication
- │     ├── JWT
- │     └── Google OAuth
- │
- ├── PDF Processing
- │     ├── PDF Text Extraction
- │     └── Text Chunking
- │
- ├── Embedding Generation
- │     └── Sentence Transformers
- │
- ├── Vector Search
- │     └── ChromaDB
- │
- └── Answer Generation
-       └── Google Gemini
+                               ┌──────────────────────────────────────────────┐
+                               │       React 19 + Vite + Tailwind CSS         │
+                               │   (Dark/Light Themes, SSE Stream, Markdown)  │
+                               └──────────────────────┬───────────────────────┘
+                                                      │ HTTP / SSE / Bearer JWT
+                                                      ▼
+                               ┌──────────────────────────────────────────────┐
+                               │             FastAPI Backend (Port 8000)      │
+                               └──────┬───────────────┬────────────────┬──────┘
+                                      │               │                │
+            ┌─────────────────────────┴────┐   ┌──────┴─────────┐   ┌──┴────────────────────────┐
+            │         PostgreSQL           │   │    ChromaDB    │   │      AI & LLM Services    │
+            │  (Alembic Schema & Migrations│   │ (Vector Store) │   │ (Gemini Streaming Cascade)│
+            ├──────────────────────────────┤   └────────────────┘   ├───────────────────────────┤
+            │ • users (Auth & Profiles)    │                        │ • SBERT (Dense Embeddings)│
+            │ • documents (PDF Metadata)   │                        │ • BM25 (Keyword Retrieval)│
+            │ • conversations (Threads)    │                        │ • Cross-Encoder Reranker  │
+            │ • messages (Chat & Citations)│                        │ • Multi-turn Generation   │
+            └──────────────────────────────┘                        └───────────────────────────┘
 ```
 
 ---
 
-## 🔄 RAG Pipeline
+## 🔄 End-to-End RAG Pipeline
 
 ```text
-PDF Upload
-    ↓
-Text Extraction
-    ↓
-Text Chunking
-    ↓
-Embedding Generation
-    ↓
-Store Embeddings in ChromaDB
-    ↓
-User Question
-    ↓
-Question Embedding
-    ↓
-Similarity Search
-    ↓
-Retrieve Relevant Chunks
-    ↓
-Send Context + Question to Gemini
-    ↓
-Generate Grounded Answer
-    ↓
-Return Answer + Sources
+                                INGESTION PIPELINE
+PDF Upload ──> Page Extraction (PyMuPDF) ──> Adaptive Chunking ──> Jaccard Deduplication
+                                                                          │
+PostgreSQL Metadata Store <── Page Number Tagging <── Embedding (SBERT) <─┘
+                                                              │
+                                                              ▼
+                                                    ChromaDB Vector Store
+
+────────────────────────────────────────────────────────────────────────────────────────
+
+                                RETRIEVAL & GENERATION
+                                    User Query
+                                        │
+                 ┌──────────────────────┴──────────────────────┐
+                 ▼                                             ▼
+        Dense Vector Search                           Sparse Keyword Search
+      (ChromaDB Top-K Cosine)                              (BM25Okapi)
+                 │                                             │
+                 └──────────────────────┬──────────────────────┘
+                                        ▼
+                          Reciprocal Rank Fusion (RRF)
+                                        │
+                                        ▼
+                        Cross-Encoder Reranker (ms-marco)
+                                        │
+                                        ▼
+                  Context Assembly + Page Numbers + Chat History
+                                        │
+                                        ▼
+                         Google Gemini Model Cascade
+                                        │
+                   ┌────────────────────┴────────────────────┐
+                   ▼                                         ▼
+         SSE Real-Time Stream                      PostgreSQL Turn Store
+         (Typewriter Rendering)                   (Messages + Citations)
 ```
 
 ---
 
 ## 🛠️ Tech Stack
 
-### Frontend
-- React
-- Vite
-- Tailwind CSS
-- React Router
-- React Markdown
-
-### Backend
-- Python
-- FastAPI
-- Uvicorn
-- SQLAlchemy
-- Pydantic
-
-### AI / RAG
-- Google Gemini
-- Sentence Transformers (`all-MiniLM-L6-v2`)
-- LangChain
-- ChromaDB
-
-### PDF Processing
-- PyMuPDF
-- Recursive Character Text Splitter
-
-### Authentication
-- JWT
-- Google OAuth 2.0
-- Authlib
-- bcrypt password hashing
+| Domain | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, Vite, Tailwind CSS v4, React Router v7, React Markdown, remark-gfm |
+| **Backend** | Python 3.11+, FastAPI, Uvicorn, SQLAlchemy 2.0, Pydantic v2, Alembic |
+| **Database** | PostgreSQL (Relational metadata & chat history), ChromaDB (Vector database) |
+| **Embeddings & Reranking** | `sentence-transformers` (`all-MiniLM-L6-v2`), `rank-bm25`, `cross-encoder/ms-marco-MiniLM-L-6-v2` |
+| **Language Model** | Google Gemini API (`google-genai` SDK) with automated model cascade |
+| **Document Processing** | PyMuPDF (`fitz`), LangChain RecursiveCharacterTextSplitter |
+| **Authentication** | JWT (python-jose), bcrypt, Google OAuth 2.0 (Authlib, Starlette Sessions) |
 
 ---
 
 ## 📁 Project Structure
 
-The project is organized into separate frontend and backend applications.
-
 ```text
-rag-pdf-chatbot/
+DocuMind/
 │
 ├── backend/
+│   ├── alembic/                      # Database migrations
+│   │   ├── versions/                 # Version migration scripts
+│   │   └── env.py
+│   ├── alembic.ini
 │   ├── app/
 │   │   ├── core/
+│   │   │   ├── database.py           # SQLAlchemy engine & session factory
+│   │   │   └── security.py           # JWT generation, verification, password hashing
 │   │   ├── models/
+│   │   │   ├── db_models.py          # SQLAlchemy models (User, Document, Conversation, Message)
+│   │   │   └── request_models.py     # Pydantic schemas for requests/responses
 │   │   ├── routes/
+│   │   │   ├── auth.py               # Register, login, me, Google OAuth
+│   │   │   ├── documents.py          # Document list, rename, replace, delete, summarize
+│   │   │   ├── conversations.py      # Conversation CRUD and thread history
+│   │   │   ├── uploads.py            # PDF upload and processing pipeline
+│   │   │   └── query.py              # Hybrid search, reranking, and SSE streaming query
 │   │   ├── services/
+│   │   │   ├── embedding.py          # Sentence Transformers embedding service
+│   │   │   ├── hybrid_search.py      # Dense + BM25 keyword search with RRF fusion
+│   │   │   ├── reranker.py           # Cross-Encoder passage reranking
+│   │   │   ├── vector_store.py       # ChromaDB persistent store management
+│   │   │   ├── llm.py                # Gemini integration, cascading, and streaming
+│   │   │   └── evaluation.py         # Precision@K, Recall@K, and MRR metrics
 │   │   ├── utils/
-│   │   └── main.py
-│   │
+│   │   │   ├── pdf_reader.py         # PyMuPDF page-aware text extraction
+│   │   │   └── text_splitter.py      # Adaptive chunking and token deduplication
+│   │   └── main.py                   # FastAPI initialization and middleware
 │   ├── requirements.txt
-│   └── .env
+│   ├── test_block1.py                # Persistence & DB integration tests
+│   ├── test_block2.py                # Multi-PDF & conversational context tests
+│   ├── test_block3.py                # Hybrid search, reranking & evaluation tests
+│   └── test_block4.py                # Streaming, summarization & suggested Qs tests
 │
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
+│   │   │   ├── ChatHeader.jsx        # Glassmorphic header with search, theme & scope
+│   │   │   ├── ChatInput.jsx         # Fluid input bar with send actions
+│   │   │   ├── ChatMessage.jsx       # Markdown bubbles, action buttons, page citations
+│   │   │   ├── ChatPlaceholder.jsx   # Suggested questions and quick summarize cards
+│   │   │   ├── ChatWindow.jsx        # Message container with auto-scroll and filtering
+│   │   │   ├── MainLayout.jsx        # Master persistent state coordinator
+│   │   │   ├── ProtectedRoute.jsx    # Authentication route guard
+│   │   │   ├── Sidebar.jsx           # Responsive chats & documents library tabs
+│   │   │   └── UploadArea.jsx        # Drag-and-drop ingestion modal
 │   │   ├── pages/
+│   │   │   ├── Login.jsx             # Email and Google OAuth login
+│   │   │   └── Register.jsx          # User registration
+│   │   ├── utils/
+│   │   │   └── api.js                # Centralized API and SSE streaming consumer
 │   │   ├── App.jsx
-│   │   ├── main.jsx
-│   │   └── index.css
-│   │
+│   │   ├── index.css                 # Tailwind v4 directives and dark mode variants
+│   │   └── main.jsx
 │   ├── package.json
 │   └── vite.config.js
 │
-├── docs/
-│
-├── .gitignore
 └── README.md
 ```
 
-Generated files such as `venv`, `node_modules`, `chroma_db`, `uploads`, and Python cache files are excluded from version control.
+---
+
+## ⚙️ Setup & Installation
+
+### Prerequisites
+- Python 3.11+
+- Node.js 18+ and npm
+- PostgreSQL database server running locally or hosted
 
 ---
 
-## 📸 Screenshots
+### 1. Backend Setup
 
-### Login
+1. **Navigate to the backend directory:**
+   ```bash
+   cd backend
+   ```
 
-![DocuMind Login](docs/screenshots/login.png)
+2. **Create and activate a virtual environment:**
+   ```bash
+   # Windows (PowerShell)
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
 
-### Document Chat
+   # Linux / macOS
+   python3 -m venv venv
+   source venv/bin/activate
+   ```
 
-![DocuMind Document Chat](docs/screenshots/landing.png)
+3. **Install dependencies:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Configure environment variables:**
+   Create a `.env` file inside `backend/`:
+   ```env
+   # Database
+   DATABASE_URL=postgresql://postgres:root@localhost:5432/rag_pdf_chatbot
+
+   # Security & Authentication
+   JWT_SECRET_KEY=your_super_secret_jwt_key
+   JWT_ALGORITHM=HS256
+   JWT_ACCESS_TOKEN_EXPIRE_MINUTES=60
+   SESSION_SECRET=your_starlette_session_secret
+
+   # Google Gemini API
+   GEMINI_API_KEY=your_gemini_api_key
+   GEMINI_MODEL=gemini-3.6-flash
+   GEMINI_FALLBACK_MODEL=gemini-3.8-flash
+
+   # Google OAuth 2.0 (Optional for social login)
+   GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=your_google_client_secret
+   GOOGLE_REDIRECT_URI=http://127.0.0.1:8000/auth/google/callback
+
+   # RAG Tuning
+   TOP_K=5
+   EMBEDDING_MODEL=all-MiniLM-L6-v2
+   RERANKER_MODEL=cross-encoder/ms-marco-MiniLM-L-6-v2
+   ```
+
+5. **Run database migrations:**
+   ```bash
+   alembic upgrade head
+   ```
+
+6. **Start the FastAPI backend:**
+   ```bash
+   uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+   ```
+   * Interactive API docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 
 ---
 
-## ⚙️ Installation
+### 2. Frontend Setup
 
-### 1. Clone the repository
+1. **Navigate to the frontend directory:**
+   ```bash
+   cd frontend
+   ```
 
-```bash
-git clone https://github.com/<your-username>/rag-pdf-chatbot.git
-cd rag-pdf-chatbot
-```
+2. **Install npm dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Configure environment (Optional):**
+   Create a `.env` file inside `frontend/` if using a custom backend port:
+   ```env
+   VITE_API_BASE_URL=http://127.0.0.1:8000
+   ```
+
+4. **Start the Vite development server:**
+   ```bash
+   npm run dev
+   ```
+   * Frontend Application: [http://localhost:5173](http://localhost:5173)
 
 ---
 
-### 2. Backend Setup
+## 🧪 Testing & Verification
 
-Navigate to the backend:
+Comprehensive automated test suites are included to verify functionality and prevent regressions across all layers:
 
 ```bash
 cd backend
-```
 
-Create a virtual environment:
+# Block 1: Relational persistence, documents & conversation CRUD
+python test_block1.py
 
-```bash
-python -m venv venv
-```
+# Block 2: Multi-PDF scoping and multi-turn conversational context
+python test_block2.py
 
-Activate it on Windows:
+# Block 3: Hybrid search, Cross-Encoder reranking, and evaluation metrics
+python test_block3.py
 
-```bash
-venv\Scripts\activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
+# Block 4: SSE streaming responses, summarization, and suggested questions
+python test_block4.py
 ```
 
 ---
 
-### 3. Environment Variables
+## 📊 Retrieval Evaluation Metrics
 
-Create a `.env` file inside the `backend` directory.
+DocuMind includes evaluation tooling (`app.services.evaluation`) measuring search and reranking performance across retrieval sets:
 
-```env
-GEMINI_API_KEY=your_gemini_api_key
-
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-GOOGLE_REDIRECT_URI=http://127.0.0.1:8000/auth/google/callback
-
-TOP_K=5
-```
-
-Do **not** commit `.env` to GitHub.
-
----
-
-### 4. Start the Backend
-
-From the `backend` directory:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-The backend will run at:
-
-```text
-http://127.0.0.1:8000
-```
-
-FastAPI documentation is available at:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
----
-
-### 5. Frontend Setup
-
-Open another terminal and navigate to the frontend:
-
-```bash
-cd frontend
-```
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Start the development server:
-
-```bash
-npm run dev
-```
-
-The frontend will typically be available at:
-
-```text
-http://localhost:5173
-```
-
----
-
-## 🔐 Authentication Flow
-
-DocuMind supports two authentication methods:
-
-### Email / Password
-
-```text
-Register
-   ↓
-Password Hashing
-   ↓
-User Stored in Database
-   ↓
-JWT Access Token
-   ↓
-Authenticated Application
-```
-
-### Google OAuth
-
-```text
-Continue with Google
-        ↓
-Google Authentication
-        ↓
-OAuth Callback
-        ↓
-Create / Find User
-        ↓
-JWT Access Token
-        ↓
-Authenticated Application
-```
-
-Protected API endpoints require a valid JWT access token.
-
----
-
-## 🧠 Embedding & Retrieval
-
-DocuMind uses the `all-MiniLM-L6-v2` Sentence Transformer model to generate embeddings.
-
-Each text chunk is converted into a **384-dimensional vector**.
-
-When a user asks a question:
-
-1. The question is converted into an embedding.
-2. ChromaDB performs similarity search.
-3. The most relevant document chunks are retrieved.
-4. The retrieved context is provided to Gemini.
-5. Gemini generates an answer based on the retrieved information.
-
-The system currently retrieves the top **5 relevant chunks**.
-
----
-
-## 🤖 LLM Answer Generation
-
-Google Gemini is used to generate the final response.
-
-The prompt is designed to keep the model grounded in the retrieved document context rather than relying solely on general knowledge.
-
-The chatbot also returns the retrieved source references alongside the generated answer.
-
----
-
-## 🗄️ Database
-
-The application uses a relational database through **SQLAlchemy** for storing user information.
-
-User records include information such as:
-
-- User ID
-- Email
-- Username
-- Display name
-- Password hash
-- Authentication provider
-- Google ID
-- Profile picture
-
-ChromaDB is used separately for storing and retrieving document embeddings.
-
----
-
-## 🛡️ Error Handling
-
-The application handles common API failures including:
-
-- Invalid PDF uploads
-- Authentication failures
-- Invalid credentials
-- Missing documents
-- AI service unavailability
-- AI usage limits
-- Invalid or expired authentication tokens
-
----
-
-## 📌 Current Status
-
-The core application is complete and functional.
-
-Implemented:
-
-- PDF upload
-- PDF text extraction
-- Text chunking
-- Embedding generation
-- ChromaDB vector storage
-- Semantic retrieval
-- Gemini integration
-- RAG-based question answering
-- JWT authentication
-- Google OAuth
-- React frontend
-- Responsive chat interface
-- Source display
-- Error handling
-
----
-
-## 🔮 Future Improvements
-
-Possible future improvements include:
-
-- Persistent chat history
-- Multiple documents per conversation
-- Document management
-- Streaming AI responses
-- Improved mobile navigation
-- Production deployment
-- Cloud-based vector storage
-- Cloud database integration
-- Conversation-based document isolation
+* **Precision@K:** Fraction of retrieved passages in top-K that are relevant.
+* **Recall@K:** Fraction of all relevant passages captured in top-K.
+* **Mean Reciprocal Rank (MRR):** Evaluates how high the first relevant document ranks across query distributions.
 
 ---
 
 ## 👨‍💻 Author
 
 **Atharva Tamhankar**
-
-B.Tech Computer Engineering
+* Full-Stack AI Engineer
 
 ---
 
 ## 📄 License
 
-This project is intended for educational and portfolio purposes.
+This project is licensed under the MIT License for educational and portfolio demonstration purposes.

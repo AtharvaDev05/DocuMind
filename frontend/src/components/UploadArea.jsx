@@ -1,157 +1,148 @@
 import { useState } from "react";
+import { uploadDocument } from "../utils/api";
 
-function UploadArea({ onUploadSuccess }) {
+function UploadArea({ isOpen, onClose, onUploadSuccess }) {
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [uploaded, setUploaded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [dragOver, setDragOver] = useState(false);
 
-  function handleFileChange(event) {
-    const file = event.target.files[0];
+  if (!isOpen) return null;
 
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    validateAndSet(file);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    validateAndSet(file);
+  };
+
+  const validateAndSet = (file) => {
     if (!file) return;
-
-    if (file.type !== "application/pdf") {
-      setMessage("Please select a PDF file.");
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setErrorMsg("Only PDF files are supported.");
       return;
     }
-
+    setErrorMsg("");
     setSelectedFile(file);
-    setUploaded(false);
-    setMessage("");
-  }
+  };
 
-  async function handleUpload() {
-    if (!selectedFile) {
-      setMessage("Please select a PDF first.");
-      return;
-    }
+  const handleUploadSubmit = async () => {
+    if (!selectedFile) return;
 
     setUploading(true);
-    setMessage("");
-
-    const formData = new FormData();
-    formData.append("file", selectedFile);
-
-    const token = localStorage.getItem("access_token")
+    setErrorMsg("");
 
     try {
-      const response = await fetch("http://127.0.0.1:8000/upload", {
-        method: "POST",
-        headers : {
-          Authorization : `Bearer ${token}`,
-        },
-        body: formData,
-      });
-
-      if (!response.ok) {
-        throw new Error("Upload Failed.");
-      }
-
-      const data = await response.json();
-
-      // Upload was successful
-      setUploaded(true);
-      onUploadSuccess(selectedFile)
-      setMessage(data.message || "PDF uploaded successfully!");
-      
-    } catch (error) {
-      setMessage("Something went wrong while uploading the PDF.");
+      const newDoc = await uploadDocument(selectedFile);
+      setSelectedFile(null);
+      if (onUploadSuccess) onUploadSuccess(newDoc);
+      if (onClose) onClose();
+    } catch (err) {
+      console.error("Upload error:", err);
+      setErrorMsg(err.message || "Failed to upload and process PDF.");
     } finally {
       setUploading(false);
     }
-  }
+  };
 
   return (
-    <section className="shrink-0 border-b border-gray-200 bg-white px-4 py-3 sm:px-6">
-      <div className="mx-auto max-w-3xl">
-        {!uploaded ? (
-          /* Upload state */
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-3 transition hover:border-indigo-400 hover:bg-indigo-50/30 sm:p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              {/* Upload Icon */}
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-indigo-500 to-purple-600 shadow-md">
-                <span className="text-lg text-white">↑</span>
-              </div>
-
-              {/* Upload Information */}
-              <div className="min-w-0 flex-1 text-center sm:text-left">
-                <h2 className="text-base font-semibold text-gray-900">
-                  Upload your PDF
-                </h2>
-
-                <p className="text-xs text-gray-500">
-                  Select a PDF document to start chatting with it.
-                </p>
-
-                {/* Selected File */}
-                {selectedFile && (
-                  <p className="mt-1 truncate text-xs text-gray-600">
-                    <span className="text-gray-400">Selected:</span>{" "}
-                    <span className="font-medium text-gray-900">
-                      {selectedFile.name}
-                    </span>
-                  </p>
-                )}
-              </div>
-
-              {/* Buttons */}
-              <div className="flex shrink-0 justify-center gap-2">
-                {/* File Input */}
-                <label className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-medium text-gray-700 shadow-sm transition hover:border-indigo-400 hover:text-indigo-600">
-                  Choose PDF
-                  <input
-                    type="file"
-                    accept=".pdf,application/pdf"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                </label>
-
-                {/* Upload Button */}
-                <button
-                  onClick={handleUpload}
-                  disabled={uploading}
-                  className="cursor-pointer rounded-lg bg-gray-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {uploading ? "Uploading..." : "Upload"}
-                </button>
-              </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fadeIn">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900 transition-colors">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white font-bold shadow-xs">
+              ↑
             </div>
-
-            {/* Status Message */}
-            {message && (
-              <p className="mt-2 text-center text-xs text-gray-600 sm:text-left">
-                {message}
-              </p>
-            )}
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Upload PDF Document</h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Processed with hybrid search & reranking</p>
+            </div>
           </div>
-        ) : (
-          /* Uploaded state */
-          <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100">
-                <span className="text-lg">📄</span>
-              </div>
 
-              <div className="min-w-0">
-                <p className="text-xs text-gray-500">Current document</p>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
 
-                <p className="truncate text-sm font-medium text-gray-900">
-                  {selectedFile.name}
-                </p>
-              </div>
-            </div>
+        {/* Drop zone */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+          className={`mt-4 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition ${
+            dragOver
+              ? "border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/40"
+              : "border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-850 hover:border-indigo-400"
+          }`}
+        >
+          <span className="text-3xl text-indigo-500">📄</span>
+          <p className="mt-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+            {selectedFile ? selectedFile.name : "Drag & drop your PDF file here"}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+            {selectedFile
+              ? `${(selectedFile.size / 1024).toFixed(1)} KB`
+              : "Supports standard PDF documents"}
+          </p>
 
-            <div className="ml-3 flex shrink-0 items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-green-500"></span>
+          <label className="mt-3.5 inline-flex cursor-pointer items-center justify-center rounded-xl bg-white dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+            Browse File
+            <input
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              onChange={handleFileChange}
+              disabled={uploading}
+            />
+          </label>
+        </div>
 
-              <span className="text-xs font-medium text-green-600">Ready</span>
-            </div>
+        {/* Error message */}
+        {errorMsg && (
+          <div className="mt-3 rounded-xl border border-red-200 bg-red-50 dark:border-red-900/60 dark:bg-red-950/40 p-2.5 text-xs text-red-600 dark:text-red-400">
+            ⚠️ {errorMsg}
           </div>
         )}
+
+        {/* Action Buttons */}
+        <div className="mt-5 flex items-center justify-end gap-2.5">
+          <button
+            onClick={onClose}
+            disabled={uploading}
+            className="rounded-xl px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 transition cursor-pointer"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={handleUploadSubmit}
+            disabled={!selectedFile || uploading}
+            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-slate-900 to-indigo-950 dark:from-indigo-600 dark:to-purple-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+          >
+            {uploading ? (
+              <>
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-400 border-t-white"></span>
+                <span>Extracting & Indexing...</span>
+              </>
+            ) : (
+              <span>Start Ingestion</span>
+            )}
+          </button>
+        </div>
       </div>
-    </section>
+    </div>
   );
 }
 
