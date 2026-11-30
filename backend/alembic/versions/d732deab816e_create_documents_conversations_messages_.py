@@ -1,7 +1,7 @@
 """create_documents_conversations_messages_tables
 
 Revision ID: d732deab816e
-Revises: 
+Revises: 0001_create_users
 Create Date: 2026-10-31 11:14:46.614693
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'd732deab816e'
-down_revision: Union[str, Sequence[str], None] = None
+down_revision: Union[str, Sequence[str], None] = '0001_create_users'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
