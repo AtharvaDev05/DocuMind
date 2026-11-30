@@ -1,5 +1,13 @@
 # DocuMind — Full-Stack Hybrid RAG PDF Intelligence Platform
 
+[![DocuMind CI](https://github.com/AtharvaDev05/RAG-Pdf-Chatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/AtharvaDev05/RAG-Pdf-Chatbot/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Google Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=googlegemini&logoColor=white)
+
 DocuMind is an enterprise-grade, full-stack **Retrieval-Augmented Generation (RAG) platform** that enables users to upload PDF documents, manage document libraries, and interact through conversational AI with exact page-level citations.
 
 The platform utilizes a **Hybrid Retrieval architecture** combining dense semantic embeddings with BM25 sparse keyword search, fused via **Reciprocal Rank Fusion (RRF)** and reranked using a **Cross-Encoder** transformer model. Powered by **Google Gemini** with real-time **Server-Sent Events (SSE) streaming** and **multi-turn conversational context**, DocuMind delivers factual, grounded, and low-latency document intelligence.
@@ -64,6 +72,9 @@ The platform utilizes a **Hybrid Retrieval architecture** combining dense semant
             │ • messages (Chat & Citations)│                        │ • Multi-turn Generation   │
             └──────────────────────────────┘                        └───────────────────────────┘
 ```
+
+### 🩺 Health & Readiness Endpoint
+- **`GET /health`:** Verifies live PostgreSQL connectivity (`SELECT 1`) and ChromaDB availability (`heartbeat()`), returning HTTP `200` (`{"status": "ok", "postgres": "ok", "chromadb": "ok"}`) when ready or HTTP `503` if any backing service is degraded.
 
 ---
 

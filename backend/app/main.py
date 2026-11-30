@@ -25,9 +25,17 @@ app.add_middleware(
     secret_key=os.getenv("SESSION_SECRET", "super-secret-key-fallback")
 )
 
+default_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+cors_origins_env = os.getenv("CORS_ORIGINS")
+allow_origins = (
+    [origin.strip() for origin in cors_origins_env.split(",") if origin.strip()]
+    if cors_origins_env
+    else default_origins
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=allow_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
