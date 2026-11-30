@@ -1,6 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
+from sqlalchemy import text
+from app.core.database import engine
+from app.services.vector_store import client as chroma_client
 from app.routes.uploads import router as upload_router
 from app.routes.documents import router as documents_router
 from app.routes.conversations import router as conversations_router
@@ -35,6 +38,31 @@ def root():
     return {
         "message": "DocuMind API is running!"
     }
+
+@app.get("/health")
+def health_check():
+    """Verify PostgreSQL connection and ChromaDB availability."""
+    status = {"status": "ok", "postgres": "unknown", "chromadb": "unknown"}
+
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        status["postgres"] = "ok"
+    except Exception as e:
+        status["status"] = "degraded"
+        status["postgres"] = f"error: {str(e)}"
+
+    try:
+        chroma_client.heartbeat()
+        status["chromadb"] = "ok"
+    except Exception as e:
+        status["status"] = "degraded"
+        status["chromadb"] = f"error: {str(e)}"
+
+    if status["status"] != "ok":
+        raise HTTPException(status_code=503, detail=status)
+
+    return status
 
 app.include_router(auth_router)
 app.include_router(upload_router, prefix="/upload", tags=["Upload"])

@@ -193,7 +193,31 @@ DocuMind/
 
 ## ⚙️ Setup & Installation
 
-### Prerequisites
+### 🐳 Docker Quickstart (Recommended)
+
+Run the entire stack (PostgreSQL 16, FastAPI + pre-cached ML models, and React/Nginx with SSE streaming) in one command:
+
+1. **Create your environment file:**
+   ```bash
+   cp .env.example .env
+   ```
+   Open `.env` and set your `GEMINI_API_KEY` (and optional Google OAuth credentials).
+
+2. **Build and launch all containers:**
+   ```bash
+   docker compose up --build
+   ```
+
+3. **Access the application:**
+   - **Frontend UI:** `http://localhost:5173`
+   - **Backend API & Docs:** `http://localhost:8000/docs`
+   - **Health Check:** `http://localhost:8000/health`
+
+---
+
+### Manual Local Setup
+
+#### Prerequisites
 - Python 3.11+
 - Node.js 18+ and npm
 - PostgreSQL database server running locally or hosted

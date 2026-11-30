@@ -1,0 +1,79 @@
+name: DocuMind CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    name: Backend Migrations & Test Suites
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rag_pdf_chatbot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rag_pdf_chatbot
+      JWT_SECRET_KEY: ci-test-jwt-secret
+      SESSION_SECRET: ci-test-session-secret
+      GEMINI_API_KEY: ci-test-gemini-key
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.4.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Run Alembic migrations
+        working-directory: backend
+        run: alembic upgrade head
+
+      - name: Run Block 1-4 test suites
+        working-directory: backend
+        run: |
+          python tests/test_block1.py
+          python tests/test_block2.py
+          python tests/test_block3.py
+          python tests/test_block4.py
+
+  docker-verify:
+    name: Docker Compose Config & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create .env from .env.example for config check
+        run: cp .env.example .env
+
+      - name: Validate docker compose config
+        run: docker compose config --quiet
+
+      - name: Build Docker images
+        run: docker compose build

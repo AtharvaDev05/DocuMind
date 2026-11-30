@@ -1,0 +1,16 @@
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+.env.*
+.git/
+.gitignore
+.pytest_cache/
+*.db
+*.sqlite3
+chroma_db/
+uploads/
+tests/
